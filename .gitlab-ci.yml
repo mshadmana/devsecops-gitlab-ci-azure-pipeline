@@ -61,7 +61,9 @@ snyk-sca:
 # ==========================================
 checkov-iac:
   stage: security-iac
-  image: bridgecrew/checkov:latest
+  image:
+    name: bridgecrew/checkov:latest
+    entrypoint: [""]
   script:
     - checkov -d terraform/ --output cli || true
   allow_failure: true
