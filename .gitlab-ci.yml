@@ -50,6 +50,7 @@ snyk-sca:
     name: snyk/snyk:python-3.9
     entrypoint: [""]
   script:
+    - pip install -r requirements.txt
     - snyk auth $SNYK_TOKEN
     - snyk test --file=requirements.txt || true
   allow_failure: true
