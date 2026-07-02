@@ -1,0 +1,83 @@
+# DevSecOps Pipeline for GitLab CI/CD
+# Uses Semgrep, Snyk, Checkov, and GitLab Security features
+
+stages:
+  - build
+  - security-sast
+  - security-sca
+  - security-iac
+  - security-secrets
+  - security-container
+
+# ==========================================
+# Build
+# ==========================================
+build:
+  stage: build
+  image: python:3.9
+  script:
+    - pip install -r requirements.txt
+    - echo "Build completed"
+
+# ==========================================
+# SAST - Semgrep Analysis
+# ==========================================
+semgrep-sast:
+  stage: security-sast
+  image: returntocorp/semgrep
+  script:
+    - semgrep ci --config auto --config p/security-audit --config p/python --sarif --output semgrep-results.sarif || true
+  artifacts:
+    paths:
+      - semgrep-results.sarif
+    reports:
+      sast: semgrep-results.sarif
+  allow_failure: true
+
+# GitLab built-in security scanning
+include:
+  - template: Security/SAST.gitlab-ci.yml
+  - template: Security/Secret-Detection.gitlab-ci.yml
+  - template: Security/Dependency-Scanning.gitlab-ci.yml
+
+# ==========================================
+# SCA - Snyk Scanning
+# ==========================================
+snyk-sca:
+  stage: security-sca
+  image: snyk/snyk:python-3.9
+  script:
+    - snyk auth $SNYK_TOKEN
+    - snyk test --file=requirements.txt || true
+  allow_failure: true
+  rules:
+    - if: $SNYK_TOKEN
+
+# ==========================================
+# IaC - Checkov Scanning
+# ==========================================
+checkov-iac:
+  stage: security-iac
+  image: bridgecrew/checkov:latest
+  script:
+    - checkov -d terraform/ --output cli || true
+  allow_failure: true
+
+# ==========================================
+# Container - Snyk Container
+# ==========================================
+snyk-container:
+  stage: security-container
+  image: docker:latest
+  services:
+    - docker:dind
+  before_script:
+    - apk add --no-cache curl nodejs npm
+    - npm install -g snyk
+  script:
+    - docker build -t devsecops-demo:latest .
+    - snyk auth $SNYK_TOKEN || true
+    - snyk container test devsecops-demo:latest || true
+  allow_failure: true
+  rules:
+    - if: $SNYK_TOKEN
