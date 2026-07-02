@@ -3,7 +3,7 @@
 
 stages:
   - build
-  - test
+  - test 
   - security-sast
   - security-sca
   - security-iac
@@ -46,13 +46,15 @@ include:
 # ==========================================
 snyk-sca:
   stage: security-sca
-  image: snyk/snyk:python-3.9
+  image:
+    name: snyk/snyk:python-3.9
+    entrypoint: [""]
   script:
     - snyk auth $SNYK_TOKEN
     - snyk test --file=requirements.txt || true
   allow_failure: true
   rules:
-    - if: $SNYK_TOKEN
+    - if: '$SNYK_TOKEN'
 
 # ==========================================
 # IaC - Checkov Scanning
